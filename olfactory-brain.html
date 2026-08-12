@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Olfactory Training & the Alzheimer's Brain</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.184.0/build/three.module.js",
+    "three/addons/controls/OrbitControls.js": "https://unpkg.com/three@0.184.0/examples/jsm/controls/OrbitControls.js",
+    "three/addons/exporters/OBJExporter.js": "https://unpkg.com/three@0.184.0/examples/jsm/exporters/OBJExporter.js",
+    "three/addons/exporters/GLTFExporter.js": "https://unpkg.com/three@0.184.0/examples/jsm/exporters/GLTFExporter.js"
+  },
+  "integrity": {
+    "https://unpkg.com/three@0.184.0/build/three.module.js": "sha384-8FCZ1eVO6it4+pbec2aDtnTrwjWXZLJRC+MAGCIPDgsYnUrl/E0A2YlF8ioMKI/J",
+    "https://unpkg.com/three@0.184.0/build/three.core.js": "sha384-dw2ooPewaEIrAgl6oFDBmmBWCE9oW9LxRGcfwZ0hLvEprzo202wXl7vCYHRlSnOT",
+    "https://unpkg.com/three@0.184.0/examples/jsm/controls/OrbitControls.js": "sha384-4rziNxOBZKQ69i+w+f89KJ55TCYquwchVbByQwmaOeIOXdOU2PLDn3kOfXHwIJC9",
+    "https://unpkg.com/three@0.184.0/examples/jsm/exporters/OBJExporter.js": "sha384-nbwtoZENJD3Vq+ACK0CuGQdPMuDWHkamC2KJD70EV5nfg6jQjfppKOea07YJN+N3",
+    "https://unpkg.com/three@0.184.0/examples/jsm/exporters/GLTFExporter.js": "sha384-VofkvpG6HERhFCYbsUOHeNXBCqID2nfqkQqnVzE1jc/oPcz+qJ13ADdXH08hE+cQ"
+  }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#070a10; --panel:#0c1119; --line:#1c2432;
+    --ink:#e8edf5; --dim:#8d9aaf; --faint:#5d6a7d; --accent:#5ad9d0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:300 15px/1.55 "IBM Plex Sans", Helvetica, sans-serif;
+    -webkit-font-smoothing:antialiased; overflow:hidden;
+  }
+  a{color:var(--accent);text-decoration:none}
+  a:hover{color:#8feee7}
+  three-d-stage:not(:defined){visibility:hidden}
+  button{font-family:inherit}
+
+  #app{display:grid;grid-template-columns:1fr 372px;height:100%}
+  #stages{position:relative;min-width:0;display:grid;grid-template-columns:1fr}
+  .pane{position:relative;min-width:0}
+  .pane + .pane{border-left:1px solid var(--line)}
+  #pane-b{display:none}
+  body[data-compare="on"] #stages{grid-template-columns:1fr 1fr}
+  body[data-compare="on"] #pane-b{display:block}
+  three-d-stage{position:absolute;inset:0;width:100%;height:100%}
+  .cap{
+    position:absolute;top:14px;left:16px;display:none;z-index:3;
+    font:400 11px/1 "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--dim);background:rgba(8,12,19,.7);border:1px solid var(--line);
+    padding:6px 10px;border-radius:3px;
+  }
+  body[data-compare="on"] .cap{display:block}
+  body[data-compare="on"] #labels{display:none}
+
+  #labels{position:absolute;inset:0;pointer-events:none;z-index:6}
+  .label{
+    position:absolute;top:0;left:0;display:flex;align-items:center;gap:7px;
+    margin:-13px 0 0 12px;padding:4px 9px 4px 7px;border-radius:20px;
+    background:rgba(8,12,19,.72);border:1px solid var(--line);color:var(--ink);
+    font:400 11.5px/1 "IBM Plex Mono",monospace;letter-spacing:.02em;
+    backdrop-filter:blur(6px);pointer-events:auto;cursor:pointer;
+    transition:opacity .2s,border-color .2s,background .2s;white-space:nowrap;
+  }
+  .label i{width:7px;height:7px;border-radius:50%;display:block}
+  .label span{display:none}
+  .label.on span,.label.linked span{display:inline}
+  .label.on{border-color:rgba(255,255,255,.42);background:rgba(14,20,30,.92);padding-right:11px}
+  .label.linked{padding-right:11px}
+
+  /* top toolbar */
+  #tools{
+    position:absolute;top:14px;left:16px;right:16px;z-index:4;
+    display:flex;gap:10px;flex-wrap:wrap;pointer-events:none;
+  }
+  #tools > *{pointer-events:auto}
+  .grp{display:inline-flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:rgba(10,14,22,.82);backdrop-filter:blur(6px)}
+  .grp button, .ghost{
+    appearance:none;background:none;border:0;color:var(--dim);cursor:pointer;
+    padding:8px 13px;font:400 11px/1 "IBM Plex Mono",monospace;letter-spacing:.06em;
+    text-transform:uppercase;transition:background .18s,color .18s;
+  }
+  .grp button + button{border-left:1px solid var(--line)}
+  .grp button:hover,.ghost:hover{color:var(--ink);background:rgba(255,255,255,.05)}
+  .grp button[aria-pressed="true"]{background:rgba(90,217,208,.14);color:var(--accent)}
+  body[data-compare="on"] .cap{display:block}
+
+  /* bottom HUD */
+  #hud{
+    position:absolute;left:0;right:0;bottom:0;padding:14px 22px 70px;z-index:4;
+    display:flex;flex-direction:column;gap:10px;
+    background:linear-gradient(to top,rgba(7,10,16,.94),rgba(7,10,16,0));
+    pointer-events:none;
+  }
+  #hud > *{pointer-events:auto}
+  .toggle{align-self:flex-start;display:inline-flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:rgba(10,14,22,.8)}
+  .toggle button{
+    appearance:none;background:none;border:0;color:var(--dim);cursor:pointer;
+    padding:9px 15px;font:400 12px/1 "IBM Plex Mono",monospace;letter-spacing:.04em;
+    text-transform:uppercase;transition:background .2s,color .2s;
+  }
+  .toggle button[aria-pressed="true"]{background:rgba(90,217,208,.14);color:var(--accent)}
+  .timeline{display:flex;align-items:center;gap:14px;max-width:540px}
+  .timeline label{font:400 11px/1 "IBM Plex Mono",monospace;color:var(--faint);letter-spacing:.08em;text-transform:uppercase}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:22px;background:none;cursor:pointer}
+  input[type=range]:disabled{opacity:.4;cursor:default}
+  input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line)}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--accent);margin-top:-6.5px;box-shadow:0 0 0 4px rgba(90,217,208,.18);
+  }
+  input[type=range]::-moz-range-track{height:2px;background:var(--line)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(90,217,208,.18)}
+  .weeks{font:500 12px/1 "IBM Plex Mono",monospace;color:var(--accent);min-width:74px;text-align:right}
+  .drives{max-width:640px;margin:0;font:400 10.5px/1.45 "IBM Plex Mono",monospace;color:var(--faint);letter-spacing:.01em}
+
+  /* side panel */
+  aside{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+  aside header{padding:22px 24px 18px;border-bottom:1px solid var(--line)}
+  .kicker{font:400 10.5px/1 "IBM Plex Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+  aside h1{margin:11px 0 7px;font-size:19px;font-weight:500;letter-spacing:-.01em}
+  aside header p{margin:0;color:var(--dim);font-size:13px;line-height:1.5}
+  #scroll{overflow-y:auto;padding:18px 24px 28px;flex:1;min-height:0}
+  h2{margin:0 0 12px;font:400 10.5px/1 "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+  #legend{display:flex;flex-direction:column;gap:2px;margin:0 0 26px}
+  .leg{
+    display:flex;align-items:center;gap:10px;padding:8px 9px;border-radius:3px;
+    background:none;border:1px solid transparent;color:var(--ink);
+    font:400 13px/1.2 "IBM Plex Sans",sans-serif;text-align:left;cursor:pointer;width:100%;
+    transition:background .18s,border-color .18s,opacity .18s;
+  }
+  .leg:hover{background:rgba(255,255,255,.04)}
+  .leg[aria-selected="true"]{background:rgba(255,255,255,.06);border-color:var(--line)}
+  .leg.linked{border-color:rgba(255,255,255,.12)}
+  .leg.muted{opacity:.35}
+  .leg i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 9px currentColor}
+  #detail{border-top:1px solid var(--line);padding-top:20px}
+  #detail .name{font-size:16px;font-weight:500;display:flex;align-items:center;gap:9px;margin-bottom:6px}
+  #detail .name i{width:10px;height:10px;border-radius:50%}
+  .circuit{font:400 11px/1.5 "IBM Plex Mono",monospace;color:var(--faint);margin:0 0 16px}
+  .row{margin:0 0 15px}
+  .row b{display:block;font:400 10.5px/1 "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-bottom:6px}
+  .row p{margin:0;font-size:13.5px;line-height:1.6;color:#cdd6e3;text-wrap:pretty}
+  .empty{color:var(--dim);font-size:13.5px;line-height:1.6}
+  footer{padding:14px 24px 18px;border-top:1px solid var(--line);color:var(--faint);font-size:11.5px;line-height:1.55}
+  footer p{margin:0 0 8px}
+  footer p:last-child{margin:0}
+  footer details{margin-top:6px}
+  footer summary{cursor:pointer;color:var(--dim);list-style:none}
+  footer summary::-webkit-details-marker{display:none}
+  footer summary::before{content:"+ ";color:var(--accent)}
+  footer details[open] summary::before{content:"– "}
+  footer details p{margin-top:7px}
+
+  /* presentation mode */
+  #present{
+    position:absolute;left:0;right:0;bottom:0;z-index:5;display:none;
+    padding:26px 34px 30px;
+    background:linear-gradient(to top,rgba(7,10,16,.95),rgba(7,10,16,0));
+  }
+  #present h3{margin:0 0 4px;font-size:13px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-family:"IBM Plex Mono",monospace}
+  #present .pname{font-size:26px;font-weight:500;display:flex;align-items:center;gap:11px}
+  #present .pname i{width:12px;height:12px;border-radius:50%}
+  #present p{margin:8px 0 0;max-width:640px;color:#cdd6e3;font-size:15px}
+  #exit{position:absolute;top:14px;right:16px;z-index:6;display:none;border:1px solid var(--line);border-radius:3px;background:rgba(10,14,22,.82)}
+  body[data-mode="present"] #app{grid-template-columns:1fr}
+  body[data-mode="present"] aside,
+  body[data-mode="present"] #tools,
+  body[data-mode="present"] #hud{display:none}
+  body[data-mode="present"] #present{display:block}
+  body[data-mode="present"] #exit{display:block}
+
+  @media (max-width:900px){
+    body{overflow:auto}
+    #app{grid-template-columns:1fr;grid-template-rows:60vh auto;height:auto;min-height:100%}
+    aside{border-left:0;border-top:1px solid var(--line)}
+    #scroll{overflow:visible}
+    #hud{padding:14px 16px 68px;gap:10px}
+    #tools{gap:7px}
+    .grp button{padding:7px 10px;font-size:10px}
+    body[data-compare="on"] #stages{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+    .pane + .pane{border-left:0;border-top:1px solid var(--line)}
+  }
+</style>
+</head>
+<body data-compare="off">
+<div id="app">
+  <div id="stages">
+    <div class="pane" id="pane-a">
+      <three-d-stage id="stage-a" name="olfactory-training-brain" background="#070a10"></three-d-stage>
+      <div id="labels"></div>
+      <div class="cap" id="cap-a">Week 12 · after training</div>
+    </div>
+    <div class="pane" id="pane-b">
+      <three-d-stage id="stage-b" name="brain-untrained" background="#070a10"></three-d-stage>
+      <div class="cap">Week 0 · untrained</div>
+    </div>
+
+    <div id="tools">
+      <div class="grp" role="group" aria-label="Camera preset">
+        <button data-preset="lateral" aria-pressed="true">3/4 view</button>
+        <button data-preset="ventral" aria-pressed="false">Ventral</button>
+        <button data-preset="coronal" aria-pressed="false">Coronal section</button>
+      </div>
+      <div class="grp">
+        <button id="btn-compare" aria-pressed="false">Compare</button>
+        <button id="btn-present" aria-pressed="false">Presentation</button>
+        <button id="btn-png">Export figure PNG</button>
+      </div>
+    </div>
+    <button class="ghost" id="exit" type="button">Exit presentation (Esc)</button>
+
+    <div id="hud">
+      <div class="toggle" role="group" aria-label="Brain state">
+        <button id="btn-untrained" aria-pressed="true">Untrained / AD progression</button>
+        <button id="btn-trained" aria-pressed="false">After olfactory training</button>
+      </div>
+      <div class="timeline">
+        <label for="weeks">Training</label>
+        <input id="weeks" type="range" min="0" max="12" step="1" value="0">
+        <span class="weeks" id="weeks-out">Week 0</span>
+      </div>
+      <p class="drives" id="drives">Timeline = simulated cumulative effect of repeated structured odour exposure (4 odours, twice daily) — illustrative, not from a specific dataset.</p>
+    </div>
+
+    <div id="present">
+      <h3>Olfactory training &amp; the Alzheimer's brain</h3>
+      <div class="pname" id="p-name">Select a region</div>
+      <p id="p-desc">Click a region on the model to show its role in the olfactory–memory circuit.</p>
+    </div>
+  </div>
+
+  <aside>
+    <header>
+      <div class="kicker">Neuroplasticity model</div>
+      <h1>Olfactory training &amp; the Alzheimer's brain</h1>
+      <p>A stylised map of the smell-to-memory pathway — the circuit where Alzheimer's disease shows its earliest damage, and where structured odour training appears to push back.</p>
+    </header>
+    <div id="scroll">
+      <h2>Regions</h2>
+      <div id="legend"></div>
+      <div id="detail"><p class="empty">Select a region — in the list above or directly on the model — to read its role in olfactory memory and in Alzheimer's pathology. Its directly connected regions light up with it.</p></div>
+    </div>
+    <footer>
+      <p>Illustrative model — not anatomically exact, not patient data.</p>
+      <details>
+        <summary>What the training effect is based on</summary>
+        <p>It reflects the general direction of findings reported in randomised olfactory-training trials in mild cognitive impairment and early Alzheimer's disease — improved odour identification and reported increases in olfactory–hippocampal engagement. Magnitudes, rates and region-by-region differences shown here are schematic, not quantitative.</p>
+      </details>
+    </footer>
+  </aside>
+</div>
+
+<script src="./three-d-stage.js"></script>
+<script type="module" src="./brain-model.js"></script>
+<script>
+  const legend = document.getElementById('legend');
+  const detail = document.getElementById('detail');
+  const weeks = document.getElementById('weeks');
+  const weeksOut = document.getElementById('weeks-out');
+  const bUn = document.getElementById('btn-untrained');
+  const bTr = document.getElementById('btn-trained');
+  const bCmp = document.getElementById('btn-compare');
+  const bPre = document.getElementById('btn-present');
+  const capA = document.getElementById('cap-a');
+  let regions = [];
+  let selected = null;
+
+  function setWeeks(w, push) {
+    weeks.value = w;
+    weeksOut.textContent = w === 0 ? 'Week 0 · baseline' : 'Week ' + w;
+    bUn.setAttribute('aria-pressed', String(w === 0));
+    bTr.setAttribute('aria-pressed', String(w > 0));
+    if (push && window.BRAIN) window.BRAIN.setLevel(w / 12);
+  }
+  weeks.addEventListener('input', () => setWeeks(+weeks.value, true));
+  bUn.addEventListener('click', () => setWeeks(0, true));
+  bTr.addEventListener('click', () => setWeeks(12, true));
+
+  for (const b of document.querySelectorAll('[data-preset]')) {
+    b.addEventListener('click', () => {
+      for (const o of document.querySelectorAll('[data-preset]')) o.setAttribute('aria-pressed', String(o === b));
+      window.BRAIN.setPreset(b.dataset.preset);
+    });
+  }
+
+  bCmp.addEventListener('click', () => {
+    const on = bCmp.getAttribute('aria-pressed') !== 'true';
+    bCmp.setAttribute('aria-pressed', String(on));
+    window.BRAIN.setCompare(on);
+    weeks.disabled = on;
+    bUn.disabled = bTr.disabled = on;
+    capA.textContent = 'Week 12 · after training';
+    if (on) setWeeks(12, false);
+  });
+
+  function setPresent(on) {
+    document.body.dataset.mode = on ? 'present' : '';
+    bPre.setAttribute('aria-pressed', String(on));
+    window.BRAIN.setChrome(!on);
+    if (on) window.BRAIN.setPreset('lateral');
+    window.dispatchEvent(new Event('resize'));
+  }
+  bPre.addEventListener('click', () => setPresent(document.body.dataset.mode !== 'present'));
+  document.getElementById('exit').addEventListener('click', () => setPresent(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setPresent(false); });
+  document.getElementById('btn-png').addEventListener('click', () => window.BRAIN.exportFigure());
+
+  function renderDetail(id) {
+    selected = id;
+    const r = regions.find((x) => x.id === id);
+    for (const el of legend.children) {
+      const linked = r && r.linked.includes(el.dataset.label);
+      el.setAttribute('aria-selected', String(el.dataset.id === id));
+      el.classList.toggle('linked', !!linked);
+      el.classList.toggle('muted', !!(r && el.dataset.id !== id && !linked));
+    }
+    const pn = document.getElementById('p-name');
+    const pd = document.getElementById('p-desc');
+    if (!r) return;
+    pn.innerHTML = '<i style="background:' + r.color + '"></i>' + r.label;
+    pd.textContent = r.short + ' ' + r.trained;
+    detail.innerHTML =
+      '<div class="name"><i style="background:' + r.color + '"></i>' + r.label + '</div>' +
+      '<p class="circuit">Circuit: ' + r.linked.join(' · ') + '</p>' +
+      '<div class="row"><b>Role in olfactory memory</b><p>' + r.role + '</p></div>' +
+      '<div class="row"><b>In Alzheimer\'s disease</b><p>' + r.ad + '</p></div>' +
+      '<div class="row"><b>With training</b><p>' + r.trained + '</p></div>';
+  }
+
+  window.addEventListener('brain-ready', () => {
+    regions = window.BRAIN.regions;
+    legend.innerHTML = '';
+    for (const r of regions) {
+      const b = document.createElement('button');
+      b.className = 'leg';
+      b.dataset.id = r.id;
+      b.dataset.label = r.label;
+      b.setAttribute('aria-selected', 'false');
+      b.innerHTML = '<i style="background:' + r.color + ';color:' + r.color + '"></i>' + r.label;
+      b.addEventListener('click', () => window.BRAIN.select(r.id));
+      legend.appendChild(b);
+    }
+    setWeeks(+weeks.value, true);
+  });
+  window.addEventListener('region-select', (e) => renderDetail(e.detail));
+</script>
+</body>
+</html>
